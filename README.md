@@ -43,12 +43,12 @@ Grouped by layer: the core in the middle, adapters at the edges, thin entry poin
 src/fx_rates_pipeline/
 ├── core/                       pure Python: standard library only, no network, disk or AWS
 │   ├── models.py               Rate: currency, date, rate (Decimal), table number
-│   ├── interfaces.py           the Protocols: RatesSource, RawStore, RateRepository
+│   ├── ports.py                the Protocols: RatesSource, RawStore, RateRepository
 │   ├── parsing.py              raw NBP JSON → list of Rate
 │   ├── dates.py                "today in Warsaw", the raw file name for a day
 │   ├── validation.py           currency code and date range checks for the read API
 │   └── use_cases.py            fetch_day, process_day, get_history
-├── adapters/                   the edges: each one implements an interface from core
+├── adapters/                   the edges: each one implements a port from core
 │   ├── nbp_client.py           RatesSource: downloads one day's table A from NBP
 │   ├── folder_raw_store.py     RawStore in a local folder, data/raw/
 │   ├── s3_raw_store.py         RawStore in an S3 bucket (phase B1)
@@ -79,7 +79,7 @@ infra/                          Terraform (phase B6)
 - `entrypoints` call the use cases and get their adapters from `config`.
 - `config.py` is the only place that picks a concrete adapter, for example `RAW_STORE=folder` or `RAW_STORE=s3`.
 
-The interfaces are `typing.Protocol` classes: an adapter fits an interface just by having the right methods, without inheriting from anything (structural typing), and mypy checks that it fits. So the core can name the interfaces without knowing a single adapter.
+The ports are `typing.Protocol` classes: an adapter fits a port just by having the right methods, without inheriting from anything (structural typing), and mypy checks that it fits. So the core can name its ports without knowing a single adapter.
 
 ## Dependencies
 
