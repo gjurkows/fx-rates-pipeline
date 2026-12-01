@@ -7,7 +7,10 @@ authors = [
     { name = "Gustaw Jurkowski", email = "49512290+gjurkows@users.noreply.github.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "httpx>=0.29.0",
+    "pydantic>=2.14.4",
+]
 
 [project.scripts]
 fx-rates-pipeline = "fx_rates_pipeline:main"

@@ -81,4 +81,15 @@ infra/                          Terraform (phase B6)
 
 The interfaces are `typing.Protocol` classes: an adapter fits an interface just by having the right methods, without inheriting from anything (structural typing), and mypy checks that it fits. So the core can name the interfaces without knowing a single adapter.
 
-The local server's web framework is in a separate dependency group, so it never ends up in the Lambda zip.
+## Dependencies
+
+| Package | Used for | Why |
+| --- | --- | --- |
+| [Pydantic](https://docs.pydantic.dev/) | the models and validation in `core` | declare a field's type and limits once and get a typed object or a clear list of errors; the same models shape the API responses |
+| [httpx](https://www.python-httpx.org/) | the NBP client | a 5-second timeout by default, a 404 comes back as a normal response instead of an exception, and `MockTransport` lets tests answer with the saved fixtures |
+
+Both are runtime dependencies, so they go into the Lambda zip: about 10 MB unzipped, far under Lambda's limits. Pydantic's core is compiled, so the zip needs its Linux build for the Lambda architecture, not the macOS one.
+
+NBP sends rates with 4 decimal places (`2.7060`). Pydantic's own JSON parser reads numbers first and loses the trailing zero (`Decimal('2.706')`), so the parser loads the JSON with `json.loads(text, parse_float=Decimal)` and passes the result to Pydantic, which keeps `Decimal('2.7060')`.
+
+Development tools (pytest, ruff, mypy, pre-commit) are in the `dev` dependency group. The local server's web framework will get its own group, so it never ends up in the Lambda zip.
