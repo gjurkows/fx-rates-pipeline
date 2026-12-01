@@ -15,3 +15,29 @@ fx-rates-pipeline = "fx_rates_pipeline:main"
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+# The target Python version comes from requires-python; line length stays at the default (88).
+
+[tool.ruff.lint]
+# Keep ruff's default rules (pyflakes and the basic pycodestyle errors) and add a few more.
+extend-select = [
+    "I",    # isort: sorted, grouped imports
+    "UP",   # pyupgrade: modern syntax for the target Python version
+    "B",    # flake8-bugbear: common bug patterns (mutable default arguments, etc.)
+    "DTZ",  # flake8-datetimez: no naive datetimes (matters for "today in Warsaw")
+]
+
+[tool.pytest]
+# Look for tests only in tests/ (not in src/ or .venv/).
+testpaths = ["tests"]
+addopts = [
+    "--import-mode=importlib",  # import test files without touching sys.path; recommended for new projects
+    "-ra",                      # short summary of skipped, failed and errored tests at the end
+]
