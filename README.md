@@ -41,7 +41,7 @@ Grouped by layer: the core in the middle, adapters at the edges, thin entry poin
 
 ```
 src/fx_rates_pipeline/
-├── core/                       pure Python: standard library only, no network, disk or AWS
+├── core/                       pure Python: standard library and Pydantic, no network, disk or AWS
 │   ├── models.py               Rate: currency, date, rate (Decimal), table number
 │   ├── ports.py                the Protocols: RatesSource, RawStore, RateRepository
 │   ├── parsing.py              raw NBP JSON → list of Rate
@@ -74,7 +74,7 @@ infra/                          Terraform (phase B6)
 
 **Who may import what:**
 
-- `core` imports only the standard library and other `core` modules. It never imports an adapter, boto3 or anything that touches the network or the disk.
+- `core` imports only the standard library, Pydantic and other `core` modules. It never imports an adapter, boto3 or anything that touches the network or the disk.
 - `adapters` import `core` (for `Rate`) and outside libraries such as boto3.
 - `entrypoints` call the use cases and get their adapters from `config`.
 - `config.py` is the only place that picks a concrete adapter, for example `RAW_STORE=folder` or `RAW_STORE=s3`.
