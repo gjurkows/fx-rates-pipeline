@@ -33,4 +33,52 @@ Every working day, the Polish central bank (NBP) publishes table A: the average 
 | Who may do what | not needed: everything runs as me | IAM roles and policies |
 | Setting it up | `uv` and `docker compose` | Terraform |
 
-The Python core (fetching, parsing, validation) is the same in both. Only the adapters at the edges change.
+The Python core (parsing, validation, the steps themselves) is the same in both. Only the adapters at the edges change.
+
+## Project layout
+
+Grouped by layer: the core in the middle, adapters at the edges, thin entry points on top. Files appear as each part is written; parts marked with a phase come later.
+
+```
+src/fx_rates_pipeline/
+├── core/                       pure Python: standard library only, no network, disk or AWS
+│   ├── models.py               Rate: currency, date, rate (Decimal), table number
+│   ├── interfaces.py           the Protocols: RatesSource, RawStore, RateRepository
+│   ├── parsing.py              raw NBP JSON → list of Rate
+│   ├── dates.py                "today in Warsaw", the raw file name for a day
+│   ├── validation.py           currency code and date range checks for the read API
+│   └── use_cases.py            fetch_day, process_day, get_history
+├── adapters/                   the edges: each one implements an interface from core
+│   ├── nbp_client.py           RatesSource: downloads one day's table A from NBP
+│   ├── folder_raw_store.py     RawStore in a local folder, data/raw/
+│   ├── s3_raw_store.py         RawStore in an S3 bucket (phase B1)
+│   └── dynamodb_repository.py  RateRepository: DynamoDB Local and AWS, only the endpoint URL differs
+├── entrypoints/                thin: read the input, call one use case, return the result
+│   ├── cli.py                  fetch, process, backfill, serve
+│   ├── local_server.py         the local read API (phase A3)
+│   ├── lambda_fetch.py         fetch handler (phase B2)
+│   ├── lambda_process.py       process handler, reads SQS batches (phase B4)
+│   └── lambda_api.py           read API handler (phase B5)
+├── config.py                   reads environment variables and builds the adapters
+└── logging_setup.py            JSON log lines
+
+tests/
+├── fixtures/nbp/               real NBP responses saved once: a normal day, a holiday, a date range
+├── core/                       unit tests: no network, no Docker
+├── adapters/                   folder store in a temp dir, NBP client on saved responses, DynamoDB Local
+└── entrypoints/                CLI commands and handlers called with sample events
+
+compose.yaml                    DynamoDB Local in Docker (phase A2)
+infra/                          Terraform (phase B6)
+```
+
+**Who may import what:**
+
+- `core` imports only the standard library and other `core` modules. It never imports an adapter, boto3 or anything that touches the network or the disk.
+- `adapters` import `core` (for `Rate`) and outside libraries such as boto3.
+- `entrypoints` call the use cases and get their adapters from `config`.
+- `config.py` is the only place that picks a concrete adapter, for example `RAW_STORE=folder` or `RAW_STORE=s3`.
+
+The interfaces are `typing.Protocol` classes: an adapter fits an interface just by having the right methods, without inheriting from anything (structural typing), and mypy checks that it fits. So the core can name the interfaces without knowing a single adapter.
+
+The local server's web framework is in a separate dependency group, so it never ends up in the Lambda zip.
