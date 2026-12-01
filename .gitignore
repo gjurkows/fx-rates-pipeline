@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local data: raw NBP files and DynamoDB Local's data
+data/
+
+# Local environment variables (may hold private values)
+.env
+
+# Terraform: state can contain sensitive values, .tfvars holds my email address
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+
+# Builds: uv build output and Lambda deployment zips
+dist/
+*.zip
+
+# macOS
+.DS_Store
