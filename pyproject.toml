@@ -1,7 +1,7 @@
 [project]
 name = "fx-rates-pipeline"
 version = "0.1.0"
-description = "Add your description here"
+description = "Collects daily NBP exchange rates; runs locally and on AWS."
 readme = "README.md"
 authors = [
     { name = "Gustaw Jurkowski", email = "49512290+gjurkows@users.noreply.github.com" }
