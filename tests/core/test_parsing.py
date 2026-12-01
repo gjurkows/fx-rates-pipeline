@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from fx_rates_pipeline.core.models import Rate
-from fx_rates_pipeline.core.parsing import parse_table_a
+from fx_rates_pipeline.core.parsing import ParseError, parse_table_a
 
 # One table with one rate, in NBP's format. The tests below change one thing in it.
 ONE_RATE = (
@@ -16,10 +16,16 @@ ONE_RATE = (
 
 
 def error_locations(
-    exc_info: pytest.ExceptionInfo[ValidationError],
+    exc_info: pytest.ExceptionInfo[ParseError],
 ) -> set[tuple[int | str, ...]]:
-    """Where each validation error happened, e.g. (0, "rates", 0, "mid")."""
-    return {tuple(error["loc"]) for error in exc_info.value.errors()}
+    """Where each validation error happened, e.g. (0, "rates", 0, "mid").
+
+    ParseError keeps Pydantic's ValidationError as its __cause__, so the
+    tests can still check exactly what failed.
+    """
+    cause = exc_info.value.__cause__
+    assert isinstance(cause, ValidationError)
+    return {tuple(error["loc"]) for error in cause.errors()}
 
 
 # Normal cases
@@ -117,7 +123,7 @@ def test_parse_keeps_trailing_zeros_in_real_data(table_a_range: str) -> None:
 
 
 def test_parse_rejects_negative_rate() -> None:
-    with pytest.raises(ValidationError) as exc_info:
+    with pytest.raises(ParseError) as exc_info:
         parse_table_a(ONE_RATE.replace('"mid":2.7060', '"mid":-2.7060'))
 
     # This check happens in Rate, not in NBP's shape, so the location is
@@ -126,7 +132,7 @@ def test_parse_rejects_negative_rate() -> None:
 
 
 def test_parse_rejects_invalid_currency_code() -> None:
-    with pytest.raises(ValidationError) as exc_info:
+    with pytest.raises(ParseError) as exc_info:
         parse_table_a(ONE_RATE.replace('"code":"THB"', '"code":"THBx"'))
 
     assert error_locations(exc_info) == {("currency_code",)}
@@ -148,7 +154,7 @@ def test_parse_rejects_missing_field(
     raw = ONE_RATE.replace(removed, "")
     assert raw != ONE_RATE, "the test didn't remove anything"
 
-    with pytest.raises(ValidationError) as exc_info:
+    with pytest.raises(ParseError) as exc_info:
         parse_table_a(raw)
 
     # A missing field fails in NBP's shape (_NbpTable, _NbpRate), so the
@@ -157,12 +163,47 @@ def test_parse_rejects_missing_field(
 
 
 def test_parse_rejects_invalid_json(table_a_no_data: str) -> None:
-    with pytest.raises(json.JSONDecodeError):
+    with pytest.raises(ParseError) as exc_info:
         parse_table_a(table_a_no_data)
+
+    assert isinstance(exc_info.value.__cause__, json.JSONDecodeError)
+
+
+# Error messages
+
+
+def test_parse_error_message_for_invalid_json_shows_start_of_text(
+    table_a_no_data: str,
+) -> None:
+    with pytest.raises(ParseError, match="not JSON") as exc_info:
+        parse_table_a(table_a_no_data)
+
+    assert "404 NotFound" in str(exc_info.value)
+
+
+def test_parse_error_message_names_the_first_problem() -> None:
+    with pytest.raises(ParseError) as exc_info:
+        parse_table_a(ONE_RATE.replace(',"mid":2.7060', ""))
+
+    message = str(exc_info.value)
+    assert "1 error(s)" in message
+    assert "0.rates.0.mid" in message
+
+
+def test_parse_error_message_stays_short_for_large_input(table_a_range: str) -> None:
+    raw = table_a_range.replace('"table":"A"', '"table":"B"')
+
+    with pytest.raises(ParseError) as exc_info:
+        parse_table_a(raw)
+
+    # Four tables, four errors, but one short line: no response text in it.
+    message = str(exc_info.value)
+    assert "4 error(s)" in message
+    assert len(message) < 200
 
 
 def test_parse_rejects_other_table_types() -> None:
-    with pytest.raises(ValidationError) as exc_info:
+    with pytest.raises(ParseError) as exc_info:
         parse_table_a(ONE_RATE.replace('"table":"A"', '"table":"B"'))
 
     assert error_locations(exc_info) == {(0, "table")}
