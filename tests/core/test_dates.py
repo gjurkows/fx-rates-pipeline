@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from fx_rates_pipeline.core.dates import warsaw_today
+from fx_rates_pipeline.core.dates import raw_key, warsaw_today
 
 
 def test_warsaw_today_winter_evening_utc_is_still_same_day() -> None:
@@ -43,3 +43,41 @@ def test_warsaw_today_rejects_naive_datetime() -> None:
         warsaw_today(now)
 
     assert "2026-12-01T00:00:00" in str(exc_info.value)
+
+
+def test_raw_key_for_a_day() -> None:
+    day = date(2026, 12, 1)
+
+    assert raw_key(day) == "nbp/table-a/2026/12/2026-12-01.json"
+
+
+def test_raw_key_pads_month_and_day() -> None:
+    day = date(2026, 1, 5)
+
+    assert raw_key(day) == "nbp/table-a/2026/01/2026-01-05.json"
+
+
+def test_raw_keys_sort_like_dates() -> None:
+    dates = [
+        date(2026, 2, 15),
+        date(2026, 10, 1),
+        date(2026, 6, 5),
+        date(2026, 6, 10),
+        date(2025, 12, 31),
+    ]
+
+    sorted_raw_keys = sorted([raw_key(d) for d in dates])
+    raw_keys_from_sorted_dates = [raw_key(d) for d in sorted(dates)]
+
+    assert sorted_raw_keys == raw_keys_from_sorted_dates
+
+
+def test_raw_keys_of_a_month_share_a_prefix() -> None:
+    dec_1 = date(2026, 12, 1)
+    dec_31 = date(2026, 12, 31)
+    jan_1 = date(2027, 1, 1)
+
+    assert raw_key(dec_1).startswith("nbp/table-a/2026/12/")
+    assert raw_key(dec_31).startswith("nbp/table-a/2026/12/")
+
+    assert raw_key(jan_1).startswith("nbp/table-a/2027/01/")

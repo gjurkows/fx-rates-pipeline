@@ -18,3 +18,9 @@ def warsaw_today(now: datetime) -> date:
         )
 
     return now.astimezone(WARSAW_TZ).date()
+
+
+def raw_key(day: date) -> str:
+    """The raw file's key for one day, e.g. nbp/table-a/2026/12/2026-12-01.json."""
+
+    return f"nbp/table-a/{day.year}/{day.month:02}/{day.isoformat()}.json"

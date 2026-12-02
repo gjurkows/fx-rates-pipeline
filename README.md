@@ -45,7 +45,7 @@ src/fx_rates_pipeline/
 │   ├── models.py               Rate: currency, date, rate (Decimal), table number
 │   ├── ports.py                the Protocols: RatesSource, RawStore, RateRepository
 │   ├── parsing.py              raw NBP JSON → list of Rate
-│   ├── dates.py                "today in Warsaw", the raw file name for a day
+│   ├── dates.py                "today in Warsaw", the raw key for a day
 │   ├── validation.py           currency code and date range checks for the read API
 │   └── use_cases.py            fetch_day, process_day, get_history
 ├── adapters/                   the edges: each one implements a port from core
@@ -80,6 +80,28 @@ infra/                          Terraform (phase B6)
 - `config.py` is the only place that picks a concrete adapter, for example `RAW_STORE=folder` or `RAW_STORE=s3`.
 
 The ports are `typing.Protocol` classes: an adapter fits a port just by having the right methods, without inheriting from anything (structural typing), and mypy checks that it fits. So the core can name its ports without knowing a single adapter.
+
+## Raw file layout
+
+Every NBP response is saved exactly as received, one file per day, under a key like this:
+
+```
+nbp/table-a/2026/12/2026-12-01.json
+source/table/year/month/the day's file
+```
+
+Both versions use the same key. Locally it's a path under `data/raw/` (`data/raw/nbp/table-a/2026/12/2026-12-01.json`); on AWS it's the object key in the raw bucket. `raw_key(day)` in `core/dates.py` builds it, so nothing else puts keys together by hand.
+
+Why this shape:
+
+- **One fixed key per day.** Fetching the same day again overwrites the file instead of adding a copy, so a rerun is safe.
+- **A month is one prefix.** `nbp/table-a/2026/12/` lists December: as a folder locally, and in S3 by key prefix (S3 has no real folders; a key is one string and `/` is just a character). Zero-padded months and days keep text order the same as date order.
+- **A fixed prefix and suffix for the S3 trigger.** S3 event notifications filter only on a literal prefix and suffix, with no wildcards, so the process step triggers on `nbp/table-a/` plus `.json` and nothing else written to the bucket can start it. IAM permissions can be limited to the same prefix.
+- **Every file names itself.** The date is in the file name too, so a copied or downloaded file still says what it is.
+- **Room to grow.** Another NBP table or another source gets its own prefix (`nbp/table-b/`, ...) without moving existing files.
+- **Safe characters only:** lowercase letters, digits, `-`, `/` and `.`, which work in S3 keys and in file paths on any system. Keys always use `/`; the folder adapter turns them into a path.
+
+The key doesn't start with `raw/`: the local folder (`data/raw/`) and the AWS bucket (the raw bucket) already say that.
 
 ## Dependencies
 
