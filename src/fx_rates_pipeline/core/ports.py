@@ -18,3 +18,9 @@ class RatesSource(Protocol):
         goes wrong (a wrong address, a server error, a timeout) raises.
         """
         ...
+
+
+class RawStore(Protocol):
+    def save(self, key: str, text: str) -> None: ...
+
+    def load(self, key: str) -> str: ...
